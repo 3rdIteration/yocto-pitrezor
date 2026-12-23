@@ -48,13 +48,20 @@ PITREZOR_FS_UUID = "70697472-657a-4f72-8000-000000000001"
 EXTRA_IMAGECMD:ext3 = "-i 4096 -L fs -U ${PITREZOR_FS_UUID} -E hash_seed=${PITREZOR_FS_UUID}"
 
 oe_mkext234fs:prepend() {
+  # mkfs and the fsck that follows it
   export E2FSPROGS_FAKE_TIME=${REPRODUCIBLE_TIMESTAMP_ROOTFS}
+  export E2FSCK_TIME=${REPRODUCIBLE_TIMESTAMP_ROOTFS}
 }
 
 IMAGE_CMD:rpi-sdimg:prepend() {
-    # used by mkfs.vfat and mcopy
+    # used by mcopy
     export SOURCE_DATE_EPOCH=${REPRODUCIBLE_TIMESTAMP_ROOTFS}
     export TZ=UTC
+    # mkfs.vfat picks a random volume id and uses the current time without --invariant
+    mkdir -p ${WORKDIR}/invariant
+    printf '#!/bin/sh\nexec %s --invariant "$@"\n' "$(command -v mkfs.vfat)" > ${WORKDIR}/invariant/mkfs.vfat
+    chmod a+x ${WORKDIR}/invariant/mkfs.vfat
+    export PATH="${WORKDIR}/invariant:$PATH"
 }
 
 IMAGE_CMD:rpi-sdimg:append() {
