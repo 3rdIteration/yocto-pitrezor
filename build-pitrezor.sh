@@ -1,25 +1,32 @@
 #!/bin/bash
+# Build an image from GitHub in a clean Docker container. The GitHub Actions build runs this same
+# script, so both give an image with the same SHA256.
 set -e
 
-TAG=${1:-master}
-MACHINE=${2:-raspberrypi0-wifi} # raspberrypi0-wifi (default), raspberrypi4 or raspberrypi0-2w-64
+TAG=${1:-master}                # tag, branch or commit
+MACHINE=${2:-raspberrypi0-wifi} # raspberrypi0-wifi (default), raspberrypi4, raspberrypi4-64 or raspberrypi0-2w-64
+CONFIG=${3:-default}            # default or seedsigner
+REPO=${REPO:-https://github.com/3rdIteration/yocto-pitrezor.git}
+CACHE=${CACHE:-pitrezor-cache}  # docker volume with downloads and build cache, makes rebuilds fast
+# DOCKER_ARGS: extra "docker run" options, "--cpuset-cpus 0-7 --memory 12g" for example
 IMAGE=pitrezor-build
-IMGFILE=imgs/pitrezor-$MACHINE-$TAG.img
-DOCKER_UID=30000
+CONTAINER=pitrezor-build-$$
 
+cd "$(dirname "$0")"
 mkdir -p imgs
-chown $DOCKER_UID:$DOCKER_UID imgs
 
 docker build -t $IMAGE .
 
-docker run -t --rm -v $(pwd)/imgs:/imgs:z $IMAGE /bin/bash -c "\
-git clone https://github.com/3rdIteration/yocto-pitrezor.git && \
-cd yocto-pitrezor && \
-git checkout $TAG && \
-git submodule update --init --recursive && \
-sed -i -e 's/^MACHINE.*/MACHINE ??= \"$MACHINE\"/' build/conf/local.conf && \
-. poky/oe-init-build-env build && \
-bitbake pitrezor-image && \
-cp tmp/deploy/images/$MACHINE/pitrezor-image-$MACHINE.rpi-sdimg /$IMGFILE"
+trap 'docker rm -f $CONTAINER > /dev/null 2>&1 || true' EXIT
+# The path in the container has to stay the same for reproducible builds
+docker run --name $CONTAINER $DOCKER_ARGS -v "$CACHE:/home/build/cache" \
+	-e DL_DIR=/home/build/cache/downloads -e SSTATE_DIR=/home/build/cache/sstate-cache \
+	$IMAGE /bin/bash -c "set -e
+git init -q yocto-pitrezor
+cd yocto-pitrezor
+git fetch -q --depth 1 $REPO $TAG
+git checkout -q FETCH_HEAD
+echo 'INHERIT += \"rm_work\"' > build/conf/site.conf
+./build-pitrezor-nodocker.sh '' $MACHINE $CONFIG $TAG"
 
-zip -m -j -9 ${IMGFILE%.img}.zip $IMGFILE
+docker cp $CONTAINER:/home/build/yocto-pitrezor/imgs/. imgs/

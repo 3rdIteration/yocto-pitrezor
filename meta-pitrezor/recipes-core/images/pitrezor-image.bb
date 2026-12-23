@@ -29,7 +29,9 @@ customize_image() {
   echo "pitrezor" > ${IMAGE_ROOTFS}/etc/hostname
 
   echo "tz:5:respawn:/usr/bin/start_pitrezor" >> ${IMAGE_ROOTFS}/etc/inittab
-  echo "sm:5:respawn:/usr/bin/start_mirrorhdmi" >> ${IMAGE_ROOTFS}/etc/inittab
+  if [ -e ${IMAGE_ROOTFS}/usr/bin/start_mirrorhdmi ]; then
+    echo "sm:5:respawn:/usr/bin/start_mirrorhdmi" >> ${IMAGE_ROOTFS}/etc/inittab
+  fi
 
   echo "LABEL=boot /boot vfat defaults 0 0" >> ${IMAGE_ROOTFS}/etc/fstab
 
@@ -38,3 +40,24 @@ customize_image() {
 }
 
 ROOTFS_POSTPROCESS_COMMAND:append = " customize_image; "
+
+# Reproducible image: the same sources have to give the same bytes, so that anyone can compare
+# their own build with a published one. Packages already are reproducible, these cover the image.
+IMAGE_VERSION_SUFFIX = "-pitrezor"
+PITREZOR_FS_UUID = "70697472-657a-4f72-8000-000000000001"
+EXTRA_IMAGECMD:ext3 = "-i 4096 -L fs -U ${PITREZOR_FS_UUID} -E hash_seed=${PITREZOR_FS_UUID}"
+
+oe_mkext234fs:prepend() {
+  export E2FSPROGS_FAKE_TIME=${REPRODUCIBLE_TIMESTAMP_ROOTFS}
+}
+
+IMAGE_CMD:rpi-sdimg:prepend() {
+    # used by mkfs.vfat and mcopy
+    export SOURCE_DATE_EPOCH=${REPRODUCIBLE_TIMESTAMP_ROOTFS}
+    export TZ=UTC
+}
+
+IMAGE_CMD:rpi-sdimg:append() {
+    # parted picks a random disk signature
+    printf 'PITZ' | dd of=${SDIMG} bs=1 seek=440 conv=notrunc
+}

@@ -8,3 +8,6 @@ build/tmp/
 build/bitbake-cookerdaemon.log
 imgs
 .idea
+build/conf/site.conf
+build/conf/conf-notes.txt
+build/conf/conf-summary.txt
