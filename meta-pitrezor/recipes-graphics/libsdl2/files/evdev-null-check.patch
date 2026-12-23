@@ -1,0 +1,20 @@
+Don't crash when evdev is not available
+
+SDL_EVDEV_Init() fails without libudev, which isn't in the image. The KMSDRM driver ignores that
+and then sets the VT switch callbacks on a NULL pointer.
+
+Upstream-Status: Pending
+
+--- a/src/core/linux/SDL_evdev.c
++++ b/src/core/linux/SDL_evdev.c
+@@ -286,6 +286,10 @@
+ void SDL_EVDEV_SetVTSwitchCallbacks(void (*release_callback)(void*), void *release_callback_data,
+                                     void (*acquire_callback)(void*), void *acquire_callback_data)
+ {
++    if (!_this) {
++        return;
++    }
++
+     SDL_EVDEV_kbd_set_vt_switch_callbacks(_this->kbd,
+                                           release_callback, release_callback_data,
+                                           acquire_callback, acquire_callback_data);
