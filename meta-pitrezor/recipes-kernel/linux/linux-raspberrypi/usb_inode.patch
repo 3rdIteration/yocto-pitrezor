@@ -6,7 +6,7 @@ diff -Nur kernel-source-orig/drivers/usb/gadget/legacy/inode.c kernel-source/dri
  	qual.bLength = sizeof qual;
  	qual.bDescriptorType = USB_DT_DEVICE_QUALIFIER;
 -	qual.bcdUSB = cpu_to_le16 (0x0200);
-+	qual.bcdUSB = desc->bcdUSB;
++	qual.bcdUSB = dev->dev->bcdUSB;
  
  	desc = dev->dev;
  	qual.bDeviceClass = desc->bDeviceClass;

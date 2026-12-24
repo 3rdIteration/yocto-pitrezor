@@ -12,7 +12,7 @@ inherit pkgconfig python3native siteinfo
 
 # Point these somewhere else (e.g. from conf/site.conf) to build a local firmware checkout
 PITREZOR_FIRMWARE_URI ?= "git://github.com/3rdIteration/trezor-firmware-pitrezor.git;protocol=https;nobranch=1"
-PITREZOR_FIRMWARE_REV ?= "f114023420a4064d933357e93ca651d1f07bceda"
+PITREZOR_FIRMWARE_REV ?= "823a00bed1d930c37da0273e604e105db82f73f4"
 
 # "default" (I2C OLED) or "seedsigner" (stock SeedSigner hardware, Bitcoin-only firmware)
 PITREZOR_CONFIG ?= "default"
