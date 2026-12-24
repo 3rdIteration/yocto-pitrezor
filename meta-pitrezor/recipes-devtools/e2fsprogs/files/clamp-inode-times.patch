@@ -1,0 +1,33 @@
+Clamp inode times copied by "mke2fs -d" to E2FSPROGS_FAKE_TIME, so that the
+same files always give the same filesystem. e2fsprogs 1.47.1 has an equivalent.
+
+Upstream-Status: Backport [adapted from 1.47.1]
+
+--- a/misc/create_inode.c
++++ b/misc/create_inode.c
+@@ -107,6 +107,12 @@
+ 	return retval;
+ }
+ 
++/* With a fake time set, never record timestamps later than it */
++static time_t clamped_time(ext2_filsys fs, time_t t)
++{
++	return (fs->now && t > fs->now) ? fs->now : t;
++}
++
+ /* Set the uid, gid, mode and time for the inode */
+ static errcode_t set_inode_extra(ext2_filsys fs, ext2_ino_t ino,
+ 				 struct stat *st)
+@@ -125,9 +131,9 @@
+ 	inode.i_gid = st->st_gid;
+ 	ext2fs_set_i_gid_high(inode, st->st_gid >> 16);
+ 	inode.i_mode = (LINUX_S_IFMT & inode.i_mode) | (~S_IFMT & st->st_mode);
+-	inode.i_atime = st->st_atime;
+-	inode.i_mtime = st->st_mtime;
+-	inode.i_ctime = st->st_ctime;
++	inode.i_atime = clamped_time(fs, st->st_atime);
++	inode.i_mtime = clamped_time(fs, st->st_mtime);
++	inode.i_ctime = clamped_time(fs, st->st_ctime);
+ 
+ 	retval = ext2fs_write_inode(fs, ino, &inode);
+ 	if (retval)
